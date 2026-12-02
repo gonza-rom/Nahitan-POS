@@ -73,7 +73,7 @@ try {
   }
 
   # Modo Windows + nombre de impresora en config.json
-  & $node -e "const f=process.argv[1];const c=JSON.parse(require('fs').readFileSync(f,'utf8').replace(/^﻿/,''));c.mode='windows';c.windowsPrinterName=process.argv[2];require('fs').writeFileSync(f,JSON.stringify(c,null,2)+'\n')" "$Dest\config.json" $PrinterName
+  & $node -e "const f=process.argv[1];const c=JSON.parse(require('fs').readFileSync(f,'utf8').trim());c.mode='windows';c.windowsPrinterName=process.argv[2];require('fs').writeFileSync(f,JSON.stringify(c,null,2)+'\n')" "$Dest\config.json" $PrinterName
   if ($LASTEXITCODE) { throw 'No se pudo actualizar config.json' }
 
   # ---------------------------------------------------------------- Inicio automatico
