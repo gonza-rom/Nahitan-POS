@@ -94,7 +94,7 @@ try {
   $ok = $false
   for ($i = 0; $i -lt 20 -and -not $ok; $i++) {
     Start-Sleep 1
-    try { Invoke-RestMethod http://localhost:9123/health -TimeoutSec 2 | Out-Null; $ok = $true } catch {}
+    try { Invoke-RestMethod http://127.0.0.1:9123/health -TimeoutSec 3 | Out-Null; $ok = $true } catch {}
   }
   if (-not $ok) { throw "El agente no arranco. Revisar $Dest\agent.log" }
   Write-Host 'Agente funcionando en http://localhost:9123'
@@ -121,7 +121,7 @@ try {
 
   # ---------------------------------------------------------------- Prueba
   Paso 'Imprimiendo pagina de prueba'
-  Invoke-RestMethod http://localhost:9123/print/test -Method Post -Body '{}' -ContentType 'application/json' | Out-Null
+  Invoke-RestMethod http://127.0.0.1:9123/print/test -Method Post -Body '{}' -ContentType 'application/json' | Out-Null
   Write-Host "`nLISTO. Deberia haber salido un ticket de PRUEBA." -ForegroundColor Green
   Write-Host "Datos del local (nombre, direccion, telefono): editar $Dest\config.json y reiniciar la PC."
 } catch {

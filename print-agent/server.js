@@ -57,19 +57,22 @@ const routes = {
   },
 };
 
-http
-  .createServer(async (req, res) => {
-    cors(req, res);
-    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
-    const handler = routes[`${req.method} ${req.url.split('?')[0]}`];
-    if (!handler) return json(res, 404, { ok: false, error: 'No encontrado' });
-    try {
-      await handler(req, res);
-    } catch (e) {
-      console.error(new Date().toISOString(), e.message);
-      json(res, 500, { ok: false, error: e.message });
-    }
-  })
-  .listen(cfg.port, '127.0.0.1', () => {
-    console.log(`Agente de impresión en http://localhost:${cfg.port}  (modo: ${cfg.mode})`);
-  });
+async function handle(req, res) {
+  cors(req, res);
+  if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+  const handler = routes[`${req.method} ${req.url.split('?')[0]}`];
+  if (!handler) return json(res, 404, { ok: false, error: 'No encontrado' });
+  try {
+    await handler(req, res);
+  } catch (e) {
+    console.error(new Date().toISOString(), e.message);
+    json(res, 500, { ok: false, error: e.message });
+  }
+}
+
+// Solo accesible desde esta PC. Se escucha en IPv4 y en IPv6 porque Windows
+// resuelve "localhost" primero a ::1 y, si no responde, demora ~2 s en probar 127.0.0.1.
+http.createServer(handle).listen(cfg.port, '127.0.0.1', () => {
+  console.log(`${new Date().toLocaleString('es-AR')} Agente de impresion en http://localhost:${cfg.port} (modo: ${cfg.mode})`);
+});
+http.createServer(handle).on('error', () => {}).listen(cfg.port, '::1');
