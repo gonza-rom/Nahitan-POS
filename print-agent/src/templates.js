@@ -61,6 +61,7 @@ function receipt(order, cfg) {
   t.separator();
   t.align('center');
   if (b.footer) t.line(b.footer);
+  if (b.instagram) t.bold().line(`IG: ${b.instagram}`).bold(false);
   if (cfg.legendNoFiscal) t.line('DOCUMENTO NO VALIDO COMO FACTURA');
   t.feed(3).cut();
   if (cfg.openDrawerOnReceipt) t.openDrawer();

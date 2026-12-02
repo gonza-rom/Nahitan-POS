@@ -1,16 +1,24 @@
 {
   "mode": "windows",
   "windowsPrinterName": "POS-80",
-  "network": { "host": "192.168.1.100", "port": 9100 },
+  "network": {
+    "host": "192.168.1.100",
+    "port": 9100
+  },
   "port": 9123,
-  "allowedOrigins": ["https://nahitan-pos.vercel.app", "http://localhost:3000", "http://localhost:9123"],
+  "allowedOrigins": [
+    "https://nahitan-pos.vercel.app",
+    "http://localhost:3000",
+    "http://localhost:9123"
+  ],
   "paperChars": 48,
   "openDrawerOnReceipt": false,
   "legendNoFiscal": true,
   "business": {
-    "name": "NAHITAN",
-    "address": "Av. Siempre Viva 123",
-    "phone": "11 1234-5678",
-    "footer": "¡Gracias por tu compra!"
+    "name": "Nahitan Burger's",
+    "address": "Padre Antonio Lobos y Abel Delgado",
+    "phone": "3834 289514",
+    "footer": "¡Gracias por tu compra!",
+    "instagram": "@nahitanburgers"
   }
 }
