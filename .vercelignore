@@ -1,0 +1,5 @@
+# El agente de impresión corre en la PC de la caja (USB), no en Vercel.
+print-agent/
+# Scripts locales de base de datos y pruebas.
+scripts/
+supabase/
