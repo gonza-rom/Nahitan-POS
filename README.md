@@ -27,3 +27,7 @@ Cuando esté publicada, agregar el dominio (ej. `https://nahitan-pos.vercel.app`
   funciones `crear_pedido` (toma los precios de la base) y `cobrar_mesa`.
 - `supabase/002_seed.sql`: categorías, productos y mesas (Mostrador + Mesa 1..15).
   Generado desde el `menu.js` de Nahitan-burgers.
+- `supabase/006_lectura_publica_menu.sql`: deja que la web (sin login) lea categorías
+  y productos activos, para mostrar el menú actualizado en tiempo real. Lo que cambies
+  acá en Menú (admin) — precio, producto nuevo, pausar uno agotado — se ve solo en la
+  web de Nahitan-burgers, sin tocar su código.
