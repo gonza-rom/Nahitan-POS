@@ -3,7 +3,7 @@
   "windowsPrinterName": "POS-80",
   "network": { "host": "192.168.1.100", "port": 9100 },
   "port": 9123,
-  "allowedOrigins": ["http://localhost:3000", "http://localhost:9123"],
+  "allowedOrigins": ["https://nahitan-pos.vercel.app", "http://localhost:3000", "http://localhost:9123"],
   "paperChars": 48,
   "openDrawerOnReceipt": false,
   "legendNoFiscal": true,
