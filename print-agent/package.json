@@ -1,0 +1,13 @@
+{
+  "name": "nahitan-print-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agente local de impresión ESC/POS para el POS",
+  "scripts": {
+    "start": "node server.js",
+    "prueba": "node test-print.js",
+    "recibo": "node test-print.js recibo",
+    "comanda": "node test-print.js comanda",
+    "impresoras": "node test-print.js printers"
+  }
+}

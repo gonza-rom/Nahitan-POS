@@ -1,0 +1,28 @@
+{
+  "name": "nahitan-pos",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "next dev -H 0.0.0.0",
+    "build": "next build",
+    "start": "next start",
+    "db:migrate": "node scripts/migrate.js",
+    "usuario": "node scripts/crear-usuario.js",
+    "impresora": "node print-agent/server.js"
+  },
+  "description": "POS Nahitan: mozos, caja y comandas",
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "dotenv": "^18.0.10",
+    "pg": "^8.23.1",
+    "postcss": "^8.5.34",
+    "tailwindcss": "^4.3.5"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "lucide-react": "^1.86.0",
+    "next": "^16.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "private": true
+}

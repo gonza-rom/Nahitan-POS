@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Agente de impresión</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; }
+  button { font-size: 16px; padding: 10px 16px; margin: 4px 4px 4px 0; cursor: pointer; }
+  pre { background: #f4f4f4; padding: 12px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+  <h1>Agente de impresión</h1>
+  <p id="status">Conectando…</p>
+  <button data-path="/print/test">Página de prueba</button>
+  <button data-path="/print/receipt">Recibo de ejemplo</button>
+  <button data-path="/print/comanda">Comanda de ejemplo</button>
+  <button id="printers">Ver impresoras de Windows</button>
+  <pre id="out"></pre>
+<script>
+  const out = document.getElementById('out');
+  const show = (x) => (out.textContent = typeof x === 'string' ? x : JSON.stringify(x, null, 2));
+  fetch('/health').then(r => r.json()).then(h => {
+    document.getElementById('status').textContent = `Modo: ${h.mode} · Impresora: ${JSON.stringify(h.printer)}`;
+  });
+  document.querySelectorAll('button[data-path]').forEach(b => b.onclick = async () => {
+    show('Imprimiendo…');
+    const r = await fetch(b.dataset.path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    show(await r.json());
+  });
+  document.getElementById('printers').onclick = async () => show(await (await fetch('/printers')).json());
+</script>
+</body>
+</html>
