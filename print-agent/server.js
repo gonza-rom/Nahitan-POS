@@ -5,7 +5,10 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const cfg = require('./config.json');
-const { receipt, comanda, testPage, SAMPLE_ORDER } = require('./src/templates');
+const { receipt, comanda, testPage, doc, SAMPLE_ORDER } = require('./src/templates');
+
+// La app consulta esta versión para avisar si el agente instalado está desactualizado.
+const VERSION = 2;
 const { send, listWindowsPrinters } = require('./src/transport');
 
 // Cola: un trabajo por vez para que no se mezclen tickets.
@@ -44,7 +47,7 @@ const routes = {
     res.end(fs.readFileSync(path.join(__dirname, 'public', 'index.html')));
   },
   'GET /health': (req, res) =>
-    json(res, 200, { ok: true, mode: cfg.mode, printer: cfg.mode === 'network' ? cfg.network : cfg.windowsPrinterName }),
+    json(res, 200, { ok: true, version: VERSION, mode: cfg.mode, printer: cfg.mode === 'network' ? cfg.network : cfg.windowsPrinterName }),
   'GET /printers': async (req, res) => json(res, 200, await listWindowsPrinters()),
   'POST /print/test': async (req, res) => json(res, 200, await enqueue(() => send(cfg, testPage(cfg)))),
   'POST /print/receipt': async (req, res) => {
@@ -54,6 +57,11 @@ const routes = {
   'POST /print/comanda': async (req, res) => {
     const order = await readBody(req);
     json(res, 200, await enqueue(() => send(cfg, comanda(order.items ? order : SAMPLE_ORDER, cfg))));
+  },
+  'POST /print/doc': async (req, res) => {
+    const body = await readBody(req);
+    if (!Array.isArray(body.ops)) return json(res, 400, { ok: false, error: 'Falta "ops"' });
+    json(res, 200, await enqueue(() => send(cfg, doc(body.ops, cfg))));
   },
 };
 

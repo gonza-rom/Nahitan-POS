@@ -1,8 +1,36 @@
 @import "tailwindcss";
 
+/* Paleta y tipografías de la web de Nahitan Burger's */
 @theme {
-  --color-marca: #e85d04;
-  --color-marca-oscuro: #c44d00;
+  --color-primary: #421406;
+  --color-primary-container: #5d2918;
+  --color-on-primary-container: #da8f78;
+  --color-inverse-primary: #ffb59e;
+  --color-secondary: #855400;
+  --color-secondary-container: #feaa2d;
+  --color-on-secondary-container: #6b4200;
+  --color-background: #fff8f6;
+  --color-surface: #fff8f6;
+  --color-surface-container-low: #fef1ed;
+  --color-surface-container: #f9ebe7;
+  --color-surface-container-high: #f3e5e1;
+  --color-surface-container-highest: #ede0dc;
+  --color-on-surface: #201a18;
+  --color-on-surface-variant: #53433f;
+  --color-outline: #85736e;
+  --color-outline-variant: #d8c2bc;
+  --color-error: #ba1a1a;
+  --color-error-container: #ffdad6;
+  --color-success: #1b6e2e;
+  --color-success-container: #c9f0cf;
+
+  --shadow-hard-sm: 2px 2px 0 0 #421406;
+  --shadow-hard: 4px 4px 0 0 #421406;
+  --shadow-hard-lg: 8px 8px 0 0 #421406;
+
+  --font-display: var(--font-anybody), system-ui, sans-serif;
+  --font-body: var(--font-vietnam), system-ui, sans-serif;
+  --font-price: var(--font-grotesk), ui-monospace, sans-serif;
 }
 
 html, body {
@@ -11,9 +39,35 @@ html, body {
 }
 
 body {
-  @apply bg-stone-100 text-stone-900 antialiased;
+  @apply bg-background font-body text-on-surface antialiased;
 }
 
-.pb-safe {
-  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #d8c2bc; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #85736e; }
+
+.scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+.scrollbar-hide::-webkit-scrollbar { display: none; }
+
+.pb-safe { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+
+/* Botón "neo-brutalista" de la marca: se hunde al tocarlo */
+.btn-press {
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+.btn-press:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+@keyframes aparecer { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.animate-aparecer { animation: aparecer 0.18s ease-out; }
+
+@keyframes latido { 0%, 100% { box-shadow: 4px 4px 0 0 #421406; } 50% { box-shadow: 4px 4px 0 0 #feaa2d; } }
+.animate-latido { animation: latido 1.2s ease-in-out infinite; }
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
 }

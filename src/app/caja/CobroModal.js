@@ -1,11 +1,12 @@
 'use client';
 import { useMemo, useState } from 'react';
-import { X, Printer, Banknote, CreditCard, Smartphone, ArrowRightLeft, Wallet } from 'lucide-react';
+import { Printer, Banknote, CreditCard, Smartphone, ArrowRightLeft, Wallet } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { fmtPrecio, nombreItem } from '@/lib/format';
 import { agruparItems, imprimirRecibo } from '@/lib/printer';
+import { Btn, Modal, Campo, inputCls, useAviso } from '@/components/ui';
 
-const METODOS = [
+export const METODOS = [
   { id: 'Efectivo', icon: Banknote },
   { id: 'Transferencia', icon: ArrowRightLeft },
   { id: 'Mercado Pago', icon: Smartphone },
@@ -14,6 +15,7 @@ const METODOS = [
 ];
 
 export default function CobroModal({ mesaId, mesaNombre, pedidos, onClose, onCobrado }) {
+  const avisar = useAviso();
   const [metodo, setMetodo] = useState('Efectivo');
   const [descuento, setDescuento] = useState('');
   const [pagaCon, setPagaCon] = useState('');
@@ -26,106 +28,72 @@ export default function CobroModal({ mesaId, mesaNombre, pedidos, onClose, onCob
   const total = subtotal - desc;
   const paga = parseInt(pagaCon) || 0;
   const vuelto = paga - total;
-
-  // Billetes sugeridos para el "paga con".
   const sugeridos = [...new Set([total, Math.ceil(total / 1000) * 1000, Math.ceil(total / 10000) * 10000, 20000, 50000])]
-    .filter((v) => v >= total)
-    .sort((a, b) => a - b)
-    .slice(0, 4);
+    .filter((v) => v >= total).sort((a, b) => a - b).slice(0, 4);
 
   async function imprimirCuenta() {
     setOcupado(true);
     try {
-      await imprimirRecibo({
-        numero: pedidos[0]?.id,
-        titulo: 'CUENTA',
-        mesaNombre,
-        pedidos,
-        descuento: desc,
-      });
+      await imprimirRecibo({ numero: pedidos[0]?.id, titulo: 'CUENTA', mesaNombre, pedidos, descuento: desc });
+      avisar('Cuenta impresa');
     } catch (e) {
-      alert(e.message);
+      avisar(e.message, 'error');
     }
     setOcupado(false);
   }
 
   async function cobrar() {
-    if (metodo === 'Efectivo' && paga && paga < total) return alert('El monto con el que paga es menor al total.');
+    if (metodo === 'Efectivo' && paga && paga < total) return avisar('El monto con el que paga es menor al total', 'error');
     setOcupado(true);
+    const pagaConFinal = metodo === 'Efectivo' && paga ? paga : null;
     const { data: cobroId, error } = await supabase.rpc('cobrar_mesa', {
-      p_mesa: mesaId,
-      p_metodo: metodo,
-      p_descuento: desc,
-      p_paga_con: metodo === 'Efectivo' && paga ? paga : null,
+      p_mesa: mesaId, p_metodo: metodo, p_descuento: desc, p_paga_con: pagaConFinal,
     });
     if (error) {
       setOcupado(false);
-      return alert('No se pudo cobrar: ' + error.message);
+      return avisar('No se pudo cobrar: ' + error.message, 'error');
     }
     if (conRecibo) {
       try {
-        await imprimirRecibo({
-          numero: cobroId,
-          mesaNombre,
-          pedidos,
-          descuento: desc,
-          metodoPago: metodo,
-          pagaCon: metodo === 'Efectivo' && paga ? paga : null,
-        });
+        await imprimirRecibo({ numero: cobroId, etiqueta: 'Venta', mesaNombre, pedidos, descuento: desc, metodoPago: metodo, pagaCon: pagaConFinal });
       } catch (e) {
-        alert(`La mesa quedó cobrada, pero no se imprimió el recibo: ${e.message}`);
+        avisar(`Cobrado, pero no se imprimió el recibo: ${e.message}`, 'error');
       }
     }
+    avisar(`${mesaNombre} cobrada: ${fmtPrecio(total)}${pagaConFinal ? ` · Vuelto ${fmtPrecio(vuelto)}` : ''}`);
     setOcupado(false);
     onCobrado();
   }
 
   return (
-    <div className="fixed inset-0 z-30 grid place-items-center bg-black/50 p-4" onClick={onClose}>
-      <section
-        className="flex max-h-[95dvh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl md:flex-row"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Detalle */}
-        <div className="flex flex-1 flex-col border-b md:border-b-0 md:border-r">
-          <div className="flex items-center justify-between p-5 pb-3">
-            <h2 className="text-2xl font-bold">{mesaNombre}</h2>
-            <button onClick={onClose} className="rounded-full p-2 hover:bg-stone-100 md:hidden"><X /></button>
-          </div>
-          <ul className="flex-1 divide-y overflow-y-auto px-5">
+    <Modal titulo={`Cobrar · ${mesaNombre}`} onClose={onClose} ancho="max-w-4xl">
+      <div className="grid gap-6 md:grid-cols-[1fr_320px]">
+        <div className="flex flex-col">
+          <ul className="flex-1 divide-y-2 divide-dashed divide-outline-variant">
             {items.map((it) => (
               <li key={it.id} className="flex justify-between gap-3 py-2">
-                <span><b>{it.cantidad}×</b> {nombreItem(it)}</span>
-                <span className="whitespace-nowrap font-medium">{fmtPrecio(it.precio * it.cantidad)}</span>
+                <span><b className="font-price">{it.cantidad}×</b> {nombreItem(it)}</span>
+                <span className="whitespace-nowrap font-price font-semibold">{fmtPrecio(it.precio * it.cantidad)}</span>
               </li>
             ))}
           </ul>
-          <div className="space-y-1 border-t p-5">
-            <Fila label="Subtotal" valor={fmtPrecio(subtotal)} />
-            {desc > 0 && <Fila label="Descuento" valor={'-' + fmtPrecio(desc)} />}
+          <div className="mt-4 space-y-1 border-t-2 border-primary pt-3">
+            <div className="flex justify-between text-on-surface-variant"><span>Subtotal</span><span className="font-price">{fmtPrecio(subtotal)}</span></div>
+            {desc > 0 && <div className="flex justify-between text-on-surface-variant"><span>Descuento</span><span className="font-price">-{fmtPrecio(desc)}</span></div>}
             <div className="flex items-center justify-between pt-1">
-              <span className="text-lg font-semibold">Total</span>
-              <span className="text-3xl font-bold">{fmtPrecio(total)}</span>
+              <span className="font-display text-lg font-bold uppercase">Total</span>
+              <span className="font-price text-4xl font-bold text-primary">{fmtPrecio(total)}</span>
             </div>
           </div>
         </div>
 
-        {/* Pago */}
-        <div className="flex w-full flex-col gap-4 overflow-y-auto p-5 md:w-80">
-          <div className="hidden justify-end md:flex">
-            <button onClick={onClose} className="rounded-full p-2 hover:bg-stone-100"><X /></button>
-          </div>
+        <div className="flex flex-col gap-4">
           <div>
-            <p className="mb-2 text-sm font-semibold text-stone-500">Medio de pago</p>
+            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-on-surface-variant">Medio de pago</p>
             <div className="grid grid-cols-2 gap-2">
               {METODOS.map(({ id, icon: Icon }) => (
-                <button
-                  key={id}
-                  onClick={() => setMetodo(id)}
-                  className={`flex items-center gap-2 rounded-xl border-2 p-3 text-sm font-semibold ${
-                    metodo === id ? 'border-marca bg-orange-50' : 'border-stone-200'
-                  }`}
-                >
+                <button key={id} onClick={() => setMetodo(id)}
+                  className={`flex items-center gap-2 rounded-xl border-2 p-3 text-sm font-bold ${metodo === id ? 'border-primary bg-secondary-container text-primary shadow-hard-sm' : 'border-outline-variant bg-white'}`}>
                   <Icon size={18} /> {id}
                 </button>
               ))}
@@ -133,82 +101,49 @@ export default function CobroModal({ mesaId, mesaNombre, pedidos, onClose, onCob
           </div>
 
           {metodo === 'Efectivo' && (
-            <div>
-              <p className="mb-2 text-sm font-semibold text-stone-500">Paga con</p>
-              <input
-                type="number"
-                inputMode="numeric"
-                value={pagaCon}
-                onChange={(e) => setPagaCon(e.target.value)}
-                placeholder="$"
-                className="w-full rounded-xl border border-stone-300 px-4 py-3 text-xl outline-none focus:border-marca"
-              />
+            <Campo label="Paga con">
+              <input type="number" inputMode="numeric" value={pagaCon} onChange={(e) => setPagaCon(e.target.value)}
+                placeholder="$" className={inputCls + ' font-price text-xl'} />
               <div className="mt-2 flex flex-wrap gap-2">
                 {sugeridos.map((v) => (
-                  <button key={v} onClick={() => setPagaCon(String(v))} className="rounded-full bg-stone-100 px-3 py-1.5 text-sm font-medium hover:bg-stone-200">
+                  <button key={v} onClick={() => setPagaCon(String(v))} className="rounded-full border-2 border-outline-variant bg-white px-3 py-1 font-price text-sm font-semibold hover:border-primary">
                     {fmtPrecio(v)}
                   </button>
                 ))}
               </div>
               {paga > 0 && (
-                <p className={`mt-3 rounded-xl p-3 text-center text-xl font-bold ${vuelto >= 0 ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-600'}`}>
-                  {vuelto >= 0 ? `Vuelto: ${fmtPrecio(vuelto)}` : `Faltan ${fmtPrecio(-vuelto)}`}
+                <p className={`mt-3 rounded-xl border-2 p-3 text-center font-price text-2xl font-bold ${vuelto >= 0 ? 'border-success bg-success-container text-success' : 'border-error bg-error-container text-error'}`}>
+                  {vuelto >= 0 ? `Vuelto ${fmtPrecio(vuelto)}` : `Faltan ${fmtPrecio(-vuelto)}`}
                 </p>
               )}
-            </div>
+            </Campo>
           )}
 
-          <div>
-            <p className="mb-2 text-sm font-semibold text-stone-500">Descuento ($)</p>
-            <input
-              type="number"
-              inputMode="numeric"
-              value={descuento}
-              onChange={(e) => setDescuento(e.target.value)}
-              placeholder="0"
-              className="w-full rounded-xl border border-stone-300 px-4 py-2.5 outline-none focus:border-marca"
-            />
+          <Campo label="Descuento ($)">
+            <input type="number" inputMode="numeric" value={descuento} onChange={(e) => setDescuento(e.target.value)} placeholder="0" className={inputCls} />
             <div className="mt-2 flex gap-2">
-              {[5, 10, 15].map((pct) => (
-                <button key={pct} onClick={() => setDescuento(String(Math.round((subtotal * pct) / 100)))} className="rounded-full bg-stone-100 px-3 py-1 text-sm hover:bg-stone-200">
-                  {pct}%
-                </button>
+              {[5, 10, 15, 20].map((pct) => (
+                <button key={pct} onClick={() => setDescuento(String(Math.round((subtotal * pct) / 100)))}
+                  className="rounded-full border-2 border-outline-variant bg-white px-3 py-1 text-sm font-bold hover:border-primary">{pct}%</button>
               ))}
             </div>
-          </div>
+          </Campo>
 
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={conRecibo} onChange={(e) => setConRecibo(e.target.checked)} className="h-4 w-4 accent-marca" />
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            <input type="checkbox" checked={conRecibo} onChange={(e) => setConRecibo(e.target.checked)} className="h-4 w-4 accent-primary" />
             Imprimir recibo al cobrar
           </label>
 
           <div className="mt-auto space-y-2">
-            <button
-              onClick={imprimirCuenta}
-              disabled={ocupado}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-stone-100 py-3 font-semibold hover:bg-stone-200 disabled:opacity-60"
-            >
+            <Btn variant="ghost" className="w-full" onClick={imprimirCuenta} disabled={ocupado}>
               <Printer size={18} /> Imprimir cuenta (sin cobrar)
-            </button>
-            <button
-              onClick={cobrar}
-              disabled={ocupado}
-              className="w-full rounded-xl bg-green-600 py-4 text-lg font-bold text-white hover:bg-green-700 disabled:opacity-60"
-            >
+            </Btn>
+            <Btn variant="success" size="xl" className="w-full" onClick={cobrar} disabled={ocupado}>
               {ocupado ? 'Procesando…' : `Cobrar ${fmtPrecio(total)}`}
-            </button>
+            </Btn>
           </div>
         </div>
-      </section>
-    </div>
-  );
-}
-
-function Fila({ label, valor }) {
-  return (
-    <div className="flex justify-between text-stone-600">
-      <span>{label}</span>
-      <span>{valor}</span>
-    </div>
+      </div>
+    </Modal>
   );
 }

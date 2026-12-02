@@ -29,7 +29,7 @@ function receipt(order, cfg) {
   if (order.titulo) t.bold().line(order.titulo).bold(false).separator();
 
   t.align('left');
-  t.leftRight(`Pedido #${order.numero}`, fecha(order.fecha || Date.now()));
+  t.leftRight(`${order.etiqueta || "Pedido"} #${order.numero}`, fecha(order.fecha || Date.now()));
   if (order.tipo) t.line(`Tipo: ${order.tipo}`);
   if (order.cliente) t.line(`Cliente: ${order.cliente}`);
   t.separator();
@@ -112,6 +112,58 @@ function testPage(cfg) {
   return t;
 }
 
+/**
+ * Documento genérico armado por la app (cierre de caja, informes, etc.).
+ * ops: [
+ *   { t: 'header' }                                   encabezado con datos del local
+ *   { t: 'text', v, align, bold, w, h }               texto (w/h = tamaño 1..3)
+ *   { t: 'lr', l, r, bold, w, h }                     izquierda / derecha
+ *   { t: 'sep', ch }                                  separador
+ *   { t: 'feed', n } | { t: 'qr', v } | { t: 'cut' }
+ * ]
+ */
+function doc(ops, cfg) {
+  const t = new Ticket({ width: cfg.paperChars });
+  const clamp = (n) => Math.min(Math.max(parseInt(n) || 1, 1), 3);
+  let cortado = false;
+  for (const op of ops || []) {
+    switch (op.t) {
+      case 'header': {
+        const b = cfg.business;
+        t.align('center').bold().size(2, 2).line(b.name).size(1, 1).bold(false);
+        if (b.address) t.line(b.address);
+        if (b.phone) t.line(`Tel: ${b.phone}`);
+        t.align('left');
+        break;
+      }
+      case 'text':
+        t.align(op.align || 'left').bold(!!op.bold).size(clamp(op.w), clamp(op.h));
+        t.wrapped(String(op.v ?? ''));
+        t.size(1, 1).bold(false).align('left');
+        break;
+      case 'lr':
+        t.bold(!!op.bold).size(clamp(op.w), clamp(op.h)).leftRight(String(op.l ?? ''), String(op.r ?? ''));
+        t.size(1, 1).bold(false);
+        break;
+      case 'sep':
+        t.separator(op.ch || '-');
+        break;
+      case 'feed':
+        t.feed(clamp(op.n));
+        break;
+      case 'qr':
+        t.align('center').qr(String(op.v)).align('left');
+        break;
+      case 'cut':
+        t.feed(3).cut();
+        cortado = true;
+        break;
+    }
+  }
+  if (!cortado) t.feed(3).cut();
+  return t;
+}
+
 const SAMPLE_ORDER = {
   numero: 42,
   tipo: 'Para llevar',
@@ -127,4 +179,4 @@ const SAMPLE_ORDER = {
   pagaCon: 50000,
 };
 
-module.exports = { receipt, comanda, testPage, SAMPLE_ORDER };
+module.exports = { receipt, comanda, testPage, doc, SAMPLE_ORDER };
