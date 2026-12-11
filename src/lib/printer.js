@@ -38,15 +38,29 @@ export async function estadoImpresora() {
 const toPrintItems = (items) =>
   items.map((it) => ({ cantidad: it.cantidad, nombre: nombreItem(it), precio: it.precio, notas: it.notas }));
 
+// Comanda para la cocina: cada ítem con lo que lleva (ingredientes y descripción del menú).
+// Se arma como documento genérico (/print/doc) para no depender de la versión del agente.
 export function imprimirComanda(pedido, mesaNombre) {
-  return post('/print/comanda', {
-    numero: pedido.id,
-    fecha: pedido.creado_at,
-    tipo: mesaNombre,
-    cliente: pedido.mozo ? `Mozo: ${pedido.mozo}` : undefined,
-    notas: pedido.notas,
-    items: toPrintItems(pedido.pedido_items),
-  });
+  const ops = [
+    { t: 'text', v: (mesaNombre || '').toUpperCase(), align: 'center', bold: true, w: 2, h: 2 },
+    { t: 'text', v: `Pedido #${pedido.id}  ${fmtFechaHora(pedido.creado_at || Date.now())}`, align: 'center', bold: true },
+  ];
+  if (pedido.mozo) ops.push({ t: 'text', v: `Mozo: ${pedido.mozo}`, align: 'center' });
+  ops.push({ t: 'sep', ch: '=' });
+  for (const it of pedido.pedido_items) {
+    ops.push({ t: 'text', v: `${it.cantidad} ${nombreItem(it)}`, bold: true, w: 2, h: 2 });
+    if (it.notas) ops.push({ t: 'text', v: `  >> ${it.notas}`, bold: true, h: 2 });
+    const prod = it.productos;
+    for (const ing of prod?.ingredientes || []) ops.push({ t: 'text', v: `  - ${ing}` });
+    if (prod?.descripcion) ops.push({ t: 'text', v: `  ${prod.descripcion}` });
+    ops.push({ t: 'feed', n: 1 });
+  }
+  if (pedido.notas) {
+    ops.push({ t: 'sep', ch: '=' });
+    ops.push({ t: 'text', v: `NOTA: ${pedido.notas}`, bold: true, h: 2 });
+  }
+  ops.push({ t: 'sep', ch: '=' });
+  return imprimirDoc(ops);
 }
 
 // Junta los mismos productos de varios pedidos de la mesa en una sola línea.

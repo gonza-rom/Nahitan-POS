@@ -46,7 +46,7 @@ function Caja() {
 
   const cargar = useCallback(async () => {
     const [p, t] = await Promise.all([
-      supabase.from('pedidos').select('*, pedido_items(*)').in('estado', ['nuevo', 'en_cocina']).order('creado_at'),
+      supabase.from('pedidos').select('*, pedido_items(*, productos(descripcion, ingredientes))').in('estado', ['nuevo', 'en_cocina']).order('creado_at'),
       supabase.from('turnos_caja').select('*').is('cerrado_at', null).maybeSingle(),
     ]);
     if (p.error) return avisar(p.error.message, 'error');
