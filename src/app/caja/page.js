@@ -202,9 +202,14 @@ function Caja() {
       {impresora && !impresora.online && (
         <div className="mb-5 flex items-start gap-3 rounded-2xl border-2 border-error bg-error-container p-4 text-error">
           <AlertTriangle className="shrink-0" />
-          <p className="text-sm font-semibold">
-            No se detecta la impresora en esta PC. Revisá que esté encendida y conectada por USB. Si es una PC nueva, ejecutá <b>instalar.bat</b>.
-          </p>
+          <div className="space-y-1 text-sm font-semibold">
+            <p>No se detecta la impresora en esta PC. Revisá que esté encendida y conectada por USB. Si es una PC nueva, ejecutá <b>instalar.bat</b>.</p>
+            <p className="font-normal">
+              Si la hoja de prueba salió bien, el navegador está bloqueando la conexión: tocá el candado junto a la dirección,
+              poné <b>Acceso a la red local</b> (o &quot;Dispositivos de la red local&quot;) en <b>Permitir</b> y recargá la página.
+              Para comprobar el programa, abrí <a href="http://localhost:9123/health" target="_blank" rel="noreferrer" className="underline">localhost:9123/health</a>.
+            </p>
+          </div>
         </div>
       )}
 
