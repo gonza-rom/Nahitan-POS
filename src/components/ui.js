@@ -119,6 +119,7 @@ export function Modal({ titulo, onClose, children, pie, ancho = 'max-w-lg' }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-primary/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" onClick={onClose}>
       <section
+        role="dialog"
         onClick={(e) => e.stopPropagation()}
         className={`animate-aparecer flex max-h-[94dvh] w-full ${ancho} flex-col overflow-hidden rounded-t-3xl border-2 border-primary bg-surface shadow-hard-lg sm:rounded-3xl`}
       >

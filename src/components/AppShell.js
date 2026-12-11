@@ -6,6 +6,7 @@ import {
   LayoutDashboard, Store, NotebookPen, Receipt, Vault, UtensilsCrossed, LayoutGrid, Users, LogOut, Menu, X,
 } from 'lucide-react';
 import { useUsuario, ROLES } from '@/components/AuthGate';
+import ActualizarVersion from '@/components/ActualizarVersion';
 
 const NAV = [
   { href: '/admin', label: 'Resumen', icon: LayoutDashboard, roles: ['admin'] },
@@ -62,6 +63,7 @@ export default function AppShell({ children }) {
 
   return (
     <div className="min-h-dvh lg:flex">
+      <ActualizarVersion />
       {/* Barra lateral (escritorio) */}
       <aside className="no-print sticky top-0 hidden h-dvh w-60 shrink-0 flex-col justify-between bg-primary p-4 lg:flex">
         <div>

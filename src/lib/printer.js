@@ -1,5 +1,6 @@
 // Comunicación con el agente de impresión que corre en la PC de la caja.
 import { fmtPrecio, fmtFechaHora, nombreItem } from './format';
+import { supabase } from './supabase';
 
 export const AGENT_URL = process.env.NEXT_PUBLIC_PRINT_AGENT_URL || 'http://localhost:9123';
 export const AGENT_VERSION_MINIMA = 2;
@@ -40,7 +41,14 @@ const toPrintItems = (items) =>
 
 // Comanda para la cocina: cada ítem con lo que lleva (ingredientes y descripción del menú).
 // Se arma como documento genérico (/print/doc) para no depender de la versión del agente.
-export function imprimirComanda(pedido, mesaNombre) {
+export async function imprimirComanda(pedido, mesaNombre) {
+  // Si el pedido llegó sin los datos del producto, se buscan para no imprimir la comanda incompleta.
+  const faltan = [...new Set(pedido.pedido_items.filter((it) => it.producto_id && !it.productos).map((it) => it.producto_id))];
+  if (faltan.length) {
+    const { data } = await supabase.from('productos').select('id, descripcion, ingredientes').in('id', faltan);
+    const porId = Object.fromEntries((data || []).map((p) => [p.id, p]));
+    pedido = { ...pedido, pedido_items: pedido.pedido_items.map((it) => (it.productos ? it : { ...it, productos: porId[it.producto_id] })) };
+  }
   const ops = [
     { t: 'text', v: (mesaNombre || '').toUpperCase(), align: 'center', bold: true, w: 2, h: 2 },
     { t: 'text', v: `Pedido #${pedido.id}  ${fmtFechaHora(pedido.creado_at || Date.now())}`, align: 'center', bold: true },
