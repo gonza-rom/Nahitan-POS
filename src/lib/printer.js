@@ -39,6 +39,23 @@ export async function estadoImpresora() {
 const toPrintItems = (items) =>
   items.map((it) => ({ cantidad: it.cantidad, nombre: nombreItem(it), precio: it.precio, notas: it.notas }));
 
+// "Pan, medallón 120gr (uno con roquefort, otro con dambo), mayo. Con papas" -> una línea por cosa.
+// Corta en comas, punto y coma, puntos y saltos de línea, sin cortar lo que está entre paréntesis.
+export function partesDescripcion(txt) {
+  const partes = [];
+  let actual = '';
+  let nivel = 0;
+  for (let i = 0; i < txt.length; i++) {
+    const ch = txt[i];
+    if (ch === '(') nivel++;
+    if (ch === ')') nivel = Math.max(0, nivel - 1);
+    const corta = nivel === 0 && (ch === ',' || ch === ';' || ch === '\n' || (ch === '.' && !/\d/.test(txt[i + 1] || '')));
+    if (corta) { partes.push(actual); actual = ''; } else actual += ch;
+  }
+  partes.push(actual);
+  return partes.map((p) => p.trim()).filter(Boolean).map((p) => p[0].toUpperCase() + p.slice(1));
+}
+
 // Comanda para la cocina: cada ítem con lo que lleva (ingredientes y descripción del menú).
 // Se arma como documento genérico (/print/doc) para no depender de la versión del agente.
 export async function imprimirComanda(pedido, mesaNombre) {
@@ -60,7 +77,7 @@ export async function imprimirComanda(pedido, mesaNombre) {
     if (it.notas) ops.push({ t: 'text', v: `  >> ${it.notas}`, bold: true, h: 2 });
     const prod = it.productos;
     for (const ing of prod?.ingredientes || []) ops.push({ t: 'text', v: `  - ${ing}` });
-    if (prod?.descripcion) ops.push({ t: 'text', v: `  ${prod.descripcion}` });
+    for (const parte of prod?.descripcion ? partesDescripcion(prod.descripcion) : []) ops.push({ t: 'text', v: `  - ${parte}` });
     ops.push({ t: 'feed', n: 1 });
   }
   if (pedido.notas) {

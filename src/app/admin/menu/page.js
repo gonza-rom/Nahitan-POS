@@ -38,7 +38,7 @@ function EditorMenu() {
     return productos.filter((p) =>
       (cat === 'todas' || p.categoria_id === cat) &&
       (!soloPausados || !p.activo) &&
-      (!nq || normalizar(p.nombre + ' ' + p.ingredientes.join(' ')).includes(nq)));
+      (!nq || normalizar(p.nombre + ' ' + p.ingredientes.join(' ') + ' ' + (p.descripcion || '')).includes(nq)));
   }, [productos, cat, q, soloPausados]);
 
   async function toggleActivo(p) {
@@ -261,7 +261,7 @@ function EditorProducto({ producto, categorias, categoriaInicial, ordenSiguiente
               {categorias.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
             </select>
           </Campo>
-          <Campo label="Descripción / qué incluye"><input className={inputCls} value={f.descripcion} onChange={(e) => set('descripcion', e.target.value)} placeholder="Ej: Con papas y dip de mayo." /></Campo>
+          <Campo label="Descripción / qué incluye"><textarea rows={3} className={inputCls + ' resize-y'} value={f.descripcion} onChange={(e) => set('descripcion', e.target.value)} placeholder="Ej: Triple cheddar, medallón 120gr, panceta, mayo. Con papas y dip de mayo." /><span className="mt-1 block text-xs text-on-surface-variant">Separá con comas: en la comanda de cocina sale una línea por cada cosa.</span></Campo>
         </div>
       </div>
 

@@ -102,7 +102,7 @@ export default function Mozo() {
     return productos.filter(
       (p) =>
         (cat === 'todas' || p.categoria_id === cat) &&
-        (!q || normalizar(p.nombre + ' ' + p.ingredientes.join(' ')).includes(q))
+        (!q || normalizar(p.nombre + ' ' + p.ingredientes.join(' ') + ' ' + (p.descripcion || '')).includes(q))
     );
   }, [productos, busqueda, cat]);
 
