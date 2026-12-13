@@ -1,11 +1,11 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Search, X, Minus, Plus, ShoppingBag, Send, MessageSquarePlus, ClipboardList, Utensils, Trash2 } from 'lucide-react';
+import { ArrowLeft, Search, X, Minus, Plus, ShoppingBag, Send, MessageSquarePlus, ClipboardList, Utensils, Trash2, UserRound } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { fmtPrecio, fmtHora, normalizar, nombreItem } from '@/lib/format';
 import { useUsuario } from '@/components/AuthGate';
-import { Btn, Chip, Badge, Vacio, Cargando, useAviso } from '@/components/ui';
+import { Btn, Chip, Badge, Vacio, Cargando, NombreEditable, useAviso } from '@/components/ui';
 
 const NOTAS_RAPIDAS = ['Sin cebolla', 'Sin tomate', 'Sin lechuga', 'Sin mayo', 'Sin huevo', 'Sin panceta', 'Bien cocida', 'Sin papas'];
 const BORRADOR = 'nahitan-borrador';
@@ -32,6 +32,7 @@ export default function Mozo() {
   const [desdeCaja, setDesdeCaja] = useState(false);
   const [carrito, setCarrito] = useState([]);
   const [notas, setNotas] = useState('');
+  const [cliente, setCliente] = useState('');
   const [busqueda, setBusqueda] = useState('');
   const [cat, setCat] = useState('todas');
   const [verCarrito, setVerCarrito] = useState(false);
@@ -76,6 +77,7 @@ export default function Mozo() {
           setMesaId(b.mesaId);
           setCarrito(b.carrito);
           setNotas(b.notas || '');
+          setCliente(b.cliente || '');
         }
       } catch {}
     }
@@ -89,9 +91,9 @@ export default function Mozo() {
 
   useEffect(() => {
     if (desdeCaja) return;
-    if (mesaId && carrito.length) localStorage.setItem(BORRADOR, JSON.stringify({ mesaId, carrito, notas }));
+    if (mesaId && carrito.length) localStorage.setItem(BORRADOR, JSON.stringify({ mesaId, carrito, notas, cliente }));
     else localStorage.removeItem(BORRADOR);
-  }, [mesaId, carrito, notas, desdeCaja]);
+  }, [mesaId, carrito, notas, cliente, desdeCaja]);
 
   const mesa = mesas.find((m) => m.id === mesaId);
   const total = carrito.reduce((s, it) => s + it.precio * it.cantidad, 0);
@@ -126,9 +128,16 @@ export default function Mozo() {
     if (desdeCaja) return router.push('/caja');
     setCarrito([]);
     setNotas('');
+    setCliente('');
     setMesaId(null);
     setBusqueda('');
     setCat('todas');
+  }
+
+  async function nombrarPedido(p, nombre) {
+    const { error } = await supabase.rpc('nombrar_pedido', { p_pedido: p.id, p_cliente: nombre });
+    if (error) { avisar(error.message, 'error'); throw error; }
+    setMisPedidos((ps) => ps.map((x) => (x.id === p.id ? { ...x, cliente: nombre || null } : x)));
   }
 
   async function enviar() {
@@ -136,6 +145,7 @@ export default function Mozo() {
     const { data, error } = await supabase.rpc('crear_pedido', {
       p_mesa: mesaId,
       p_notas: notas,
+      p_cliente: cliente.trim() || null,
       p_items: carrito.map(({ producto_id, variante, cantidad, notas }) => ({ producto_id, variante, cantidad, notas })),
     });
     setEnviando(false);
@@ -144,8 +154,9 @@ export default function Mozo() {
     setVerCarrito(false);
     setCarrito([]);
     setNotas('');
+    setCliente('');
     localStorage.removeItem(BORRADOR);
-    avisar(`Pedido #${data} enviado a caja · ${mesa?.nombre}`);
+    avisar(`Pedido #${data}${cliente.trim() ? ` (${cliente.trim()})` : ''} enviado a caja · ${mesa?.nombre}`);
     if (desdeCaja) return router.push('/caja');
     setMesaId(null);
     setBusqueda('');
@@ -202,7 +213,7 @@ export default function Mozo() {
             </p>
           </>
         ) : (
-          <MisPedidos pedidos={misPedidos} mesas={mesas} />
+          <MisPedidos pedidos={misPedidos} mesas={mesas} onNombrar={nombrarPedido} />
         )}
       </div>
     );
@@ -218,7 +229,10 @@ export default function Mozo() {
           </button>
           <div className="flex-1">
             <h1 className="font-display text-2xl font-extrabold uppercase leading-none text-primary">{mesa?.nombre || mesaId}</h1>
-            {abiertas[mesaId] ? <p className="text-xs text-on-surface-variant">Ya pedido: <b>{fmtPrecio(abiertas[mesaId])}</b></p> : null}
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <NombreEditable valor={cliente} onGuardar={setCliente} placeholder="Nombre del cliente" textoCls="text-secondary" />
+              {abiertas[mesaId] ? <span className="text-xs text-on-surface-variant">Ya pedido: <b>{fmtPrecio(abiertas[mesaId])}</b></span> : null}
+            </div>
           </div>
         </div>
         <div className="relative">
@@ -308,6 +322,18 @@ export default function Mozo() {
               ))}
             </ul>
             <div className="space-y-3 border-t-2 border-primary p-4">
+              <label className="flex items-center gap-2 rounded-xl border-2 border-primary bg-white px-3 focus-within:shadow-hard-sm">
+                <UserRound size={20} className="shrink-0 text-secondary" />
+                <input
+                  value={cliente}
+                  onChange={(e) => setCliente(e.target.value)}
+                  maxLength={40}
+                  autoFocus={mesaId === 'mostrador' && !cliente}
+                  placeholder={mesaId === 'mostrador' ? '¿A nombre de quién? (ej: Juan)' : 'Nombre del cliente (opcional)'}
+                  className="w-full bg-transparent py-3 text-lg font-bold text-primary outline-none placeholder:text-base placeholder:font-normal placeholder:text-outline"
+                />
+                {cliente && <button onClick={() => setCliente('')} className="p-1 text-outline" aria-label="Borrar nombre"><X size={18} /></button>}
+              </label>
               <textarea
                 value={notas}
                 onChange={(e) => setNotas(e.target.value)}
@@ -382,7 +408,7 @@ function ItemCarrito({ it, onCantidad, onNota }) {
   );
 }
 
-function MisPedidos({ pedidos, mesas }) {
+function MisPedidos({ pedidos, mesas, onNombrar }) {
   const nombreMesa = (id) => mesas.find((m) => m.id === id)?.nombre || id;
   if (!pedidos.length) return <Vacio icono={ClipboardList} titulo="Todavía no mandaste pedidos hoy" />;
   return (
@@ -392,6 +418,9 @@ function MisPedidos({ pedidos, mesas }) {
           <div className="mb-2 flex items-start justify-between gap-2">
             <div>
               <p className="font-display text-lg font-bold text-primary">{nombreMesa(p.mesa_id)}</p>
+              {['nuevo', 'en_cocina'].includes(p.estado)
+                ? <NombreEditable valor={p.cliente} onGuardar={(n) => onNombrar(p, n)} textoCls="text-secondary" />
+                : p.cliente && <p className="font-bold text-secondary">{p.cliente}</p>}
               <p className="text-xs text-on-surface-variant">#{p.id} · {fmtHora(p.creado_at)}</p>
             </div>
             <Badge tono={ESTADOS[p.estado].tono}>{ESTADOS[p.estado].txt}</Badge>

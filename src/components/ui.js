@@ -1,7 +1,7 @@
 'use client';
 // Componentes visuales compartidos con el estilo de Nahitan Burger's.
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { X, CheckCircle2, AlertTriangle, Info } from 'lucide-react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { X, CheckCircle2, AlertTriangle, Info, Pencil, Check, UserRound } from 'lucide-react';
 
 const VARIANTES = {
   primary: 'bg-primary text-white border-primary shadow-hard-sm hover:bg-primary-container',
@@ -91,6 +91,62 @@ export function Switch({ activo, onChange, label, disabled }) {
         <span className={`absolute top-0.5 h-4 w-4 rounded-full border-2 border-primary bg-white transition-all ${activo ? 'left-5' : 'left-0.5'}`} />
       </span>
       {label && <span className="text-sm font-semibold">{label}</span>}
+    </button>
+  );
+}
+
+// Nombre del cliente editable en el lugar: se toca el lápiz, se escribe y Enter (o tocar afuera) guarda.
+// Esc cancela. Sin nombre muestra "+ Nombre" para invitar a ponerlo.
+export function NombreEditable({ valor, onGuardar, placeholder = 'Nombre', className = '', textoCls = '' }) {
+  const [editando, setEditando] = useState(false);
+  const [texto, setTexto] = useState(valor || '');
+  const [guardando, setGuardando] = useState(false);
+  const cancelado = useRef(false);
+  useEffect(() => { if (!editando) setTexto(valor || ''); }, [valor, editando]);
+
+  const parar = (e) => e.stopPropagation();
+  async function guardar() {
+    if (cancelado.current) { cancelado.current = false; return setEditando(false); }
+    const nuevo = texto.trim();
+    if (nuevo === (valor || '')) return setEditando(false);
+    setGuardando(true);
+    try { await onGuardar(nuevo); setEditando(false); } finally { setGuardando(false); }
+  }
+
+  if (editando) {
+    return (
+      <span className={`inline-flex items-center gap-1 ${className}`} onClick={parar}>
+        <input
+          autoFocus value={texto} maxLength={40} disabled={guardando} placeholder={placeholder}
+          onChange={(e) => setTexto(e.target.value)} onFocus={(e) => e.target.select()} onBlur={guardar}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur();
+            if (e.key === 'Escape') { cancelado.current = true; e.currentTarget.blur(); }
+          }}
+          className="w-36 min-w-0 rounded-lg border-2 border-primary bg-white px-2 py-1 text-base font-bold text-primary outline-none"
+        />
+        <button onMouseDown={(e) => e.preventDefault()} onClick={(e) => { parar(e); e.currentTarget.previousSibling?.blur(); }}
+          className="rounded-lg bg-primary p-1.5 text-white" aria-label="Guardar nombre"><Check size={16} /></button>
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={(e) => { parar(e); setEditando(true); }}
+      title={valor ? 'Cambiar nombre' : 'Ponerle nombre'}
+      className={`group inline-flex max-w-full items-center gap-1.5 rounded-lg text-left ${className}`}
+    >
+      {valor ? (
+        <>
+          <span className={`truncate font-bold ${textoCls}`}>{valor}</span>
+          <Pencil size={14} className="shrink-0 text-outline group-hover:text-primary" />
+        </>
+      ) : (
+        <span className="inline-flex items-center gap-1 rounded-full border-2 border-dashed border-outline-variant px-2 py-0.5 text-xs font-bold text-on-surface-variant group-hover:border-primary group-hover:text-primary">
+          <UserRound size={12} /> + {placeholder}
+        </span>
+      )}
     </button>
   );
 }

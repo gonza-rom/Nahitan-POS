@@ -8,7 +8,7 @@ import { supabase } from '@/lib/supabase';
 import { fmtPrecio, fmtHora, minutosDesde, nombreItem } from '@/lib/format';
 import { imprimirComanda, imprimirCierre, estadoImpresora, AGENT_VERSION_MINIMA } from '@/lib/printer';
 import { Solo } from '@/components/AuthGate';
-import { Btn, Card, Badge, Vacio, ModalMotivo, inputCls, useAviso } from '@/components/ui';
+import { Btn, Card, Badge, Vacio, ModalMotivo, NombreEditable, inputCls, useAviso } from '@/components/ui';
 import CobroModal from './CobroModal';
 import CierreModal from './CierreModal';
 import MovimientoModal from './MovimientoModal';
@@ -130,6 +130,13 @@ function Caja() {
     }
   }
 
+  // Ponerle o cambiarle el nombre a un pedido (desde la tarjeta de comanda o la de cobro).
+  async function nombrar(pedido, nombre) {
+    const { error } = await supabase.rpc('nombrar_pedido', { p_pedido: pedido.id, p_cliente: nombre });
+    if (error) { avisar(error.message, 'error'); throw error; }
+    setPedidos((ps) => ps.map((x) => (x.id === pedido.id ? { ...x, cliente: nombre || null } : x)));
+  }
+
   async function anular(pedido, motivo) {
     const { error } = await supabase.rpc('anular_pedido', { p_pedido: pedido.id, p_motivo: motivo });
     if (error) return avisar(error.message, 'error');
@@ -172,11 +179,11 @@ function Caja() {
     m.id === 'mostrador'
       ? m.pedidos.map((p) => ({
           key: `p${p.id}`, mesaId: m.id, pedidos: [p], total: p.total, desde: p.creado_at,
-          titulo: `${nombreMesa(m.id)} · #${p.id}`,
+          titulo: `${nombreMesa(m.id)} · #${p.id}`, pedidoNombrable: p,
           detalle: p.pedido_items.map((it) => `${it.cantidad} ${nombreItem(it)}`).join(', '),
         }))
       : [{ key: m.id, mesaId: m.id, pedidos: m.pedidos, total: m.total, desde: m.desde, titulo: nombreMesa(m.id),
-          detalle: `${m.pedidos.length} pedido${m.pedidos.length > 1 ? 's' : ''}` }]
+          detalle: [`${m.pedidos.length} pedido${m.pedidos.length > 1 ? 's' : ''}`, ...new Set(m.pedidos.map((p) => p.cliente).filter(Boolean))].join(' · ') }]
   );
   const cobroActual = paraCobrar.find((c) => c.key === mesaCobro);
 
@@ -263,7 +270,7 @@ function Caja() {
           <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {nuevos.map((p) => (
               <TarjetaPedido key={p.id} p={p} mesa={nombreMesa(p.mesa_id)} nuevo imprimiendo={imprimiendo[p.id]}
-                onImprimir={() => imprimir(p)} onAnular={() => setModal({ anular: p })} />
+                onImprimir={() => imprimir(p)} onAnular={() => setModal({ anular: p })} onNombrar={(n) => nombrar(p, n)} />
             ))}
           </div>
 
@@ -273,7 +280,7 @@ function Caja() {
               <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
                 {enCocina.map((p) => (
                   <TarjetaPedido key={p.id} p={p} mesa={nombreMesa(p.mesa_id)} imprimiendo={imprimiendo[p.id]}
-                    onImprimir={() => imprimir(p)} onAnular={() => setModal({ anular: p })} />
+                    onImprimir={() => imprimir(p)} onAnular={() => setModal({ anular: p })} onNombrar={(n) => nombrar(p, n)} />
                 ))}
               </div>
             </>
@@ -287,13 +294,20 @@ function Caja() {
           </h2>
           {paraCobrar.length === 0 && <Vacio titulo="Sin mesas abiertas" />}
           {paraCobrar.map((m) => (
-            <button
+            <div
               key={m.key}
+              role="button"
+              tabIndex={0}
               onClick={() => (turno ? setMesaCobro(m.key) : avisar('Abrí la caja antes de cobrar', 'error'))}
-              className="btn-press flex w-full items-center justify-between rounded-2xl border-2 border-primary bg-white p-4 text-left shadow-hard-sm hover:bg-surface-container-low"
+              onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && e.currentTarget.click()}
+              className="btn-press flex w-full cursor-pointer items-center justify-between rounded-2xl border-2 border-primary bg-white p-4 text-left shadow-hard-sm hover:bg-surface-container-low"
             >
               <div className="min-w-0">
-                <p className="font-display text-xl font-bold text-primary">{m.titulo}</p>
+                {m.pedidoNombrable && (
+                  <NombreEditable valor={m.pedidoNombrable.cliente} onGuardar={(n) => nombrar(m.pedidoNombrable, n)}
+                    textoCls="font-display text-2xl font-extrabold uppercase leading-tight text-primary" />
+                )}
+                <p className={`font-display font-bold ${m.pedidoNombrable?.cliente ? 'text-sm text-on-surface-variant' : 'text-xl text-primary'}`}>{m.titulo}</p>
                 <p className="line-clamp-2 text-sm text-on-surface-variant">
                   {m.detalle} · hace {minutosDesde(m.desde)} min
                 </p>
@@ -302,7 +316,7 @@ function Caja() {
                 <p className="font-price text-xl font-bold">{fmtPrecio(m.total)}</p>
                 <p className="text-sm font-bold uppercase text-secondary">Cobrar →</p>
               </div>
-            </button>
+            </div>
           ))}
         </aside>
       </div>
@@ -347,13 +361,14 @@ function Kpi({ label, valor, sub, resaltar }) {
   );
 }
 
-function TarjetaPedido({ p, mesa, nuevo, imprimiendo, onImprimir, onAnular }) {
+function TarjetaPedido({ p, mesa, nuevo, imprimiendo, onImprimir, onAnular, onNombrar }) {
   const min = minutosDesde(p.creado_at);
   return (
     <article className={`flex flex-col overflow-hidden rounded-2xl border-2 border-primary bg-white ${nuevo ? 'animate-latido shadow-hard' : 'opacity-85 shadow-hard-sm'}`}>
       <div className={`flex items-start justify-between gap-2 border-b-2 border-primary p-3 ${nuevo ? 'bg-secondary-container' : 'bg-surface-container'}`}>
         <div>
           <p className="font-display text-2xl font-extrabold uppercase leading-none text-primary">{mesa}</p>
+          <NombreEditable valor={p.cliente} onGuardar={onNombrar} className="mt-1" textoCls="text-lg text-primary" />
           <p className="mt-1 flex flex-wrap items-center gap-x-3 text-xs font-semibold text-on-surface-variant">
             <span>#{p.id}</span>
             <span className="flex items-center gap-1"><Clock size={12} />{fmtHora(p.creado_at)} · {min} min</span>

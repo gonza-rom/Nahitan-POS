@@ -85,7 +85,7 @@ export default function CobroModal({ mesaId, mesaNombre, pedidos: todos, onClose
                 {todos.map((p) => (
                   <label key={p.id} className={`flex cursor-pointer items-center gap-2 rounded-xl border-2 px-3 py-2 text-sm font-semibold ${elegidos.has(p.id) ? 'border-primary bg-secondary-container' : 'border-outline-variant bg-white text-on-surface-variant'}`}>
                     <input type="checkbox" checked={elegidos.has(p.id)} onChange={() => alternar(p.id)} className="h-4 w-4 accent-primary" />
-                    #{p.id} · {fmtHora(p.creado_at)}{p.mozo ? ` · ${p.mozo}` : ''} · <span className="font-price">{fmtPrecio(p.total)}</span>
+                    {p.cliente ? <b>{p.cliente}</b> : `#${p.id}`} · {fmtHora(p.creado_at)}{p.mozo ? ` · ${p.mozo}` : ''} · <span className="font-price">{fmtPrecio(p.total)}</span>
                   </label>
                 ))}
               </div>

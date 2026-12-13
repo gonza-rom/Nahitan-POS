@@ -70,6 +70,7 @@ export async function imprimirComanda(pedido, mesaNombre) {
     { t: 'text', v: (mesaNombre || '').toUpperCase(), align: 'center', bold: true, w: 2, h: 2 },
     { t: 'text', v: `Pedido #${pedido.id}  ${fmtFechaHora(pedido.creado_at || Date.now())}`, align: 'center', bold: true },
   ];
+  if (pedido.cliente) ops.push({ t: 'text', v: pedido.cliente, align: 'center', bold: true, w: 2, h: 2 });
   if (pedido.mozo) ops.push({ t: 'text', v: `Mozo: ${pedido.mozo}`, align: 'center' });
   ops.push({ t: 'sep', ch: '=' });
   for (const it of pedido.pedido_items) {
@@ -102,13 +103,14 @@ export function agruparItems(pedidos) {
   return [...map.values()];
 }
 
-export function imprimirRecibo({ numero, etiqueta, titulo, fecha, mesaNombre, pedidos, descuento, metodoPago, pagaCon }) {
+export function imprimirRecibo({ numero, etiqueta, titulo, fecha, mesaNombre, pedidos, descuento, metodoPago, pagaCon, cliente }) {
   return post('/print/receipt', {
     numero,
     etiqueta,
     titulo,
     fecha,
     tipo: mesaNombre,
+    cliente: cliente || [...new Set((pedidos || []).map((p) => p.cliente).filter(Boolean))].join(', ') || undefined,
     items: toPrintItems(agruparItems(pedidos)),
     descuento: descuento || 0,
     metodoPago,

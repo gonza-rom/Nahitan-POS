@@ -44,7 +44,7 @@ function Ventas() {
     return ventas.filter((v) =>
       (metodo === 'todos' || v.metodo_pago === metodo) &&
       (estado === 'todas' || (estado === 'anuladas' ? v.anulado_at : !v.anulado_at)) &&
-      (!nq || String(v.id) === nq || normalizar(nombreMesa(v.mesa_id)).includes(nq) || normalizar(v.cajero).includes(nq))
+      (!nq || String(v.id) === nq || normalizar(nombreMesa(v.mesa_id)).includes(nq) || normalizar(v.cliente || '').includes(nq) || normalizar(v.cajero).includes(nq))
     );
   }, [ventas, metodo, estado, q, mesas]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -62,7 +62,7 @@ function Ventas() {
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-full sm:w-64">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-outline" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="N° de venta, mesa o cajero" className={inputCls + ' py-2 pl-9'} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="N° de venta, nombre, mesa o cajero" className={inputCls + ' py-2 pl-9'} />
           </div>
           <div className="scrollbar-hide flex gap-2 overflow-x-auto">
             <Chip activo={metodo === 'todos'} onClick={() => setMetodo('todos')}>Todos</Chip>
@@ -109,7 +109,7 @@ function Ventas() {
                         <p className="text-xs text-on-surface-variant">{fmtHora(v.creado_at)}</p>
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-semibold">{nombreMesa(v.mesa_id)}</p>
+                        <p className="truncate font-semibold">{v.cliente ? <>{v.cliente} <span className="font-normal text-on-surface-variant">· {nombreMesa(v.mesa_id)}</span></> : nombreMesa(v.mesa_id)}</p>
                         <p className="truncate text-xs capitalize text-on-surface-variant">
                           {r.id !== 'hoy' && `${fmtFecha(v.creado_at)} · `}{v.metodo_pago} · {v.cajero}
                         </p>
@@ -149,7 +149,7 @@ function DetalleVenta({ venta, mesaNombre, puedeAnular, onClose, onCambio }) {
     try {
       await imprimirRecibo({
         numero: venta.id, etiqueta: 'Venta', titulo: 'COPIA', fecha: venta.creado_at, mesaNombre, pedidos,
-        descuento: venta.descuento, metodoPago: venta.metodo_pago, pagaCon: venta.paga_con,
+        descuento: venta.descuento, metodoPago: venta.metodo_pago, pagaCon: venta.paga_con, cliente: venta.cliente,
       });
       avisar('Recibo reimpreso');
     } catch (e) {
@@ -187,6 +187,7 @@ function DetalleVenta({ venta, mesaNombre, puedeAnular, onClose, onCambio }) {
         <dl className="mb-4 grid grid-cols-2 gap-2 text-sm">
           <Dato k="Fecha" v={fmtFechaHora(venta.creado_at)} />
           <Dato k="Mesa" v={mesaNombre} />
+          {venta.cliente && <Dato k="Cliente" v={venta.cliente} />}
           <Dato k="Cobró" v={<span className="capitalize">{venta.cajero}</span>} />
           <Dato k="Medio de pago" v={venta.metodo_pago} />
           {venta.paga_con && <Dato k="Pagó con" v={fmtPrecio(venta.paga_con)} />}
