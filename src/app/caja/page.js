@@ -166,6 +166,20 @@ function Caja() {
     }, {})
   ).sort((a, b) => (mesas[a.id]?.orden ?? 99) - (mesas[b.id]?.orden ?? 99));
 
+  // Lo que se cobra: cada pedido del Mostrador va por separado (cada cliente paga lo suyo);
+  // las mesas se cobran juntas.
+  const paraCobrar = mesasAbiertas.flatMap((m) =>
+    m.id === 'mostrador'
+      ? m.pedidos.map((p) => ({
+          key: `p${p.id}`, mesaId: m.id, pedidos: [p], total: p.total, desde: p.creado_at,
+          titulo: `${nombreMesa(m.id)} · #${p.id}`,
+          detalle: p.pedido_items.map((it) => `${it.cantidad} ${nombreItem(it)}`).join(', '),
+        }))
+      : [{ key: m.id, mesaId: m.id, pedidos: m.pedidos, total: m.total, desde: m.desde, titulo: nombreMesa(m.id),
+          detalle: `${m.pedidos.length} pedido${m.pedidos.length > 1 ? 's' : ''}` }]
+  );
+  const cobroActual = paraCobrar.find((c) => c.key === mesaCobro);
+
   const impresoraVieja = impresora?.online && impresora.version < AGENT_VERSION_MINIMA;
 
   return (
@@ -269,22 +283,22 @@ function Caja() {
         {/* ---------- Mesas para cobrar ---------- */}
         <aside className="space-y-3">
           <h2 className="flex items-center gap-2 font-display text-xl font-bold uppercase text-primary">
-            <Wallet /> Para cobrar ({mesasAbiertas.length})
+            <Wallet /> Para cobrar ({paraCobrar.length})
           </h2>
-          {mesasAbiertas.length === 0 && <Vacio titulo="Sin mesas abiertas" />}
-          {mesasAbiertas.map((m) => (
+          {paraCobrar.length === 0 && <Vacio titulo="Sin mesas abiertas" />}
+          {paraCobrar.map((m) => (
             <button
-              key={m.id}
-              onClick={() => (turno ? setMesaCobro(m.id) : avisar('Abrí la caja antes de cobrar', 'error'))}
+              key={m.key}
+              onClick={() => (turno ? setMesaCobro(m.key) : avisar('Abrí la caja antes de cobrar', 'error'))}
               className="btn-press flex w-full items-center justify-between rounded-2xl border-2 border-primary bg-white p-4 text-left shadow-hard-sm hover:bg-surface-container-low"
             >
-              <div>
-                <p className="font-display text-xl font-bold text-primary">{nombreMesa(m.id)}</p>
-                <p className="text-sm text-on-surface-variant">
-                  {m.pedidos.length} pedido{m.pedidos.length > 1 ? 's' : ''} · hace {minutosDesde(m.desde)} min
+              <div className="min-w-0">
+                <p className="font-display text-xl font-bold text-primary">{m.titulo}</p>
+                <p className="line-clamp-2 text-sm text-on-surface-variant">
+                  {m.detalle} · hace {minutosDesde(m.desde)} min
                 </p>
               </div>
-              <div className="text-right">
+              <div className="shrink-0 pl-3 text-right">
                 <p className="font-price text-xl font-bold">{fmtPrecio(m.total)}</p>
                 <p className="text-sm font-bold uppercase text-secondary">Cobrar →</p>
               </div>
@@ -293,11 +307,12 @@ function Caja() {
         </aside>
       </div>
 
-      {mesaCobro && (
+      {cobroActual && (
         <CobroModal
-          mesaId={mesaCobro}
-          mesaNombre={nombreMesa(mesaCobro)}
-          pedidos={pedidos.filter((p) => p.mesa_id === mesaCobro)}
+          key={cobroActual.key}
+          mesaId={cobroActual.mesaId}
+          mesaNombre={cobroActual.titulo}
+          pedidos={cobroActual.pedidos}
           onClose={() => setMesaCobro(null)}
           onCobrado={() => { setMesaCobro(null); cargar(); }}
         />

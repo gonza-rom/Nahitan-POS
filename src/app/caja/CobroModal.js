@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { Printer, Banknote, CreditCard, Smartphone, ArrowRightLeft, Wallet } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { fmtPrecio, nombreItem } from '@/lib/format';
+import { fmtPrecio, fmtHora, nombreItem } from '@/lib/format';
 import { agruparItems, imprimirRecibo } from '@/lib/printer';
 import { Btn, Modal, Campo, inputCls, useAviso } from '@/components/ui';
 
@@ -14,8 +14,13 @@ export const METODOS = [
   { id: 'Crédito', icon: Wallet },
 ];
 
-export default function CobroModal({ mesaId, mesaNombre, pedidos, onClose, onCobrado }) {
+export default function CobroModal({ mesaId, mesaNombre, pedidos: todos, onClose, onCobrado }) {
   const avisar = useAviso();
+  // Con varios pedidos se puede cobrar solo algunos (dividir la cuenta).
+  const [elegidos, setElegidos] = useState(() => new Set(todos.map((p) => p.id)));
+  const pedidos = useMemo(() => todos.filter((p) => elegidos.has(p.id)), [todos, elegidos]);
+  const parcial = pedidos.length < todos.length;
+  const alternar = (id) => setElegidos((x) => { const n = new Set(x); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const [metodo, setMetodo] = useState('Efectivo');
   const [descuento, setDescuento] = useState('');
   const [pagaCon, setPagaCon] = useState('');
@@ -43,11 +48,13 @@ export default function CobroModal({ mesaId, mesaNombre, pedidos, onClose, onCob
   }
 
   async function cobrar() {
+    if (!pedidos.length) return avisar('Elegí al menos un pedido para cobrar', 'error');
     if (metodo === 'Efectivo' && paga && paga < total) return avisar('El monto con el que paga es menor al total', 'error');
     setOcupado(true);
     const pagaConFinal = metodo === 'Efectivo' && paga ? paga : null;
     const { data: cobroId, error } = await supabase.rpc('cobrar_mesa', {
       p_mesa: mesaId, p_metodo: metodo, p_descuento: desc, p_paga_con: pagaConFinal,
+      p_pedidos: pedidos.map((p) => p.id),
     });
     if (error) {
       setOcupado(false);
@@ -60,7 +67,7 @@ export default function CobroModal({ mesaId, mesaNombre, pedidos, onClose, onCob
         avisar(`Cobrado, pero no se imprimió el recibo: ${e.message}`, 'error');
       }
     }
-    avisar(`${mesaNombre} cobrada: ${fmtPrecio(total)}${pagaConFinal ? ` · Vuelto ${fmtPrecio(vuelto)}` : ''}`);
+    avisar(`${mesaNombre}${parcial ? ` (${pedidos.length} de ${todos.length} pedidos)` : ''} cobrado: ${fmtPrecio(total)}${pagaConFinal ? ` · Vuelto ${fmtPrecio(vuelto)}` : ''}`);
     setOcupado(false);
     onCobrado();
   }
@@ -69,6 +76,21 @@ export default function CobroModal({ mesaId, mesaNombre, pedidos, onClose, onCob
     <Modal titulo={`Cobrar · ${mesaNombre}`} onClose={onClose} ancho="max-w-4xl">
       <div className="grid gap-6 md:grid-cols-[1fr_320px]">
         <div className="flex flex-col">
+          {todos.length > 1 && (
+            <div className="mb-4">
+              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-on-surface-variant">
+                Pedidos a cobrar {parcial && <span className="text-secondary">· cobrando {pedidos.length} de {todos.length}</span>}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {todos.map((p) => (
+                  <label key={p.id} className={`flex cursor-pointer items-center gap-2 rounded-xl border-2 px-3 py-2 text-sm font-semibold ${elegidos.has(p.id) ? 'border-primary bg-secondary-container' : 'border-outline-variant bg-white text-on-surface-variant'}`}>
+                    <input type="checkbox" checked={elegidos.has(p.id)} onChange={() => alternar(p.id)} className="h-4 w-4 accent-primary" />
+                    #{p.id} · {fmtHora(p.creado_at)}{p.mozo ? ` · ${p.mozo}` : ''} · <span className="font-price">{fmtPrecio(p.total)}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
           <ul className="flex-1 divide-y-2 divide-dashed divide-outline-variant">
             {items.map((it) => (
               <li key={it.id} className="flex justify-between gap-3 py-2">
@@ -138,7 +160,7 @@ export default function CobroModal({ mesaId, mesaNombre, pedidos, onClose, onCob
             <Btn variant="ghost" className="w-full" onClick={imprimirCuenta} disabled={ocupado}>
               <Printer size={18} /> Imprimir cuenta (sin cobrar)
             </Btn>
-            <Btn variant="success" size="xl" className="w-full" onClick={cobrar} disabled={ocupado}>
+            <Btn variant="success" size="xl" className="w-full" onClick={cobrar} disabled={ocupado || !pedidos.length}>
               {ocupado ? 'Procesando…' : `Cobrar ${fmtPrecio(total)}`}
             </Btn>
           </div>
